@@ -1,3 +1,4 @@
+"use client";
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { FaLock, FaEnvelope } from 'react-icons/fa';
@@ -29,7 +30,7 @@ const Login = () => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100">
+        <div className="h-screen overflow-hidden flex items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100">
             <div className="w-full max-w-md bg-white/80 backdrop-blur-md rounded-xl shadow-2xl p-8 mx-2">
                 <h2 className="text-3xl font-bold text-center text-blue-600 mb-6 drop-shadow">Sign In</h2>
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
