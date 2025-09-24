@@ -1,0 +1,41 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+
+model images {
+    id          String   @id @default(cuid())  @map(_id)@db.objectId         // Unique ID
+    file_id:String
+    url :string
+    userId:String @objectId
+    users:users ?@relation(feilds:[userId],reference:[id])
+}
+
+
+model User {
+  id          String   @id @default(cuid())  @map(_id)@db.objectId         // Unique ID
+  email       String   @unique                      // Login identifier
+  password    String                                // Hashed password
+  name        String?                               // Optional full name
+  avator       images?
+  role        Role     @default(USER)               // RBAC: ADMIN, USER, etc.
+  isActive    Boolean  @default(true)               // Soft-disable account
+  createdAt   DateTime @default(now())              // Auto timestamp
+  updatedAt   DateTime @updatedAt                   // Auto update timestamp
+imagesId     Srting  @db.ObjectID
+
+}
+
+
