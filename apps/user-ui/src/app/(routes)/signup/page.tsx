@@ -1,4 +1,5 @@
 "use client";
+import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { FaLock, FaEnvelope, FaUser } from "react-icons/fa";
@@ -26,24 +27,89 @@ const Signup = () => {
   const [userData, setUserData] = React.useState<FormData | null>(null);
   const inputRefs = React.useRef<HTMLInputElement[]>([]);
   const [showOtp,setShowOtp]=React.useState(true);
+
+
+
+
+  const handleOtpChange = (index: number, value: string) => {
+    if (/^[0-9]$/.test(value) || value === "") {
+      const newOtp = otp.split("");
+      newOtp[index] = value;
+      setOtp(newOtp.join(""));
+
+      // Move to next input if value is entered
+      if (value && index < 5) {
+        inputRefs.current[index + 1]?.focus();
+      }
+    }
+  }
+
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const resendOtp = () => {
+    setShowOtp(false);
+    setOtp("");
+    setCanResend(true);
+    setTimer(0);
+  }
+
+
+  const startResendTimer = () => {
+    setTimer(30);
+    setCanResend(false);
+    const interval = setInterval(() => {
+      setTimer((prev) => {
+        if (prev === 1) {
+          clearInterval(interval);
+          setCanResend(true);
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const signupMutation = useMutation({
+
+    mutationFn: async (data: FormData) => {
+      const response = await axios.post('/api/signup', data);
+      return response.data;
+    },
+    onSuccess(data) {
+      setUserData(data);
+      setShowOtp(true);
+      setCanResend(false);
+      setTimer(60);
+      startResendTimer();
+    }
+  });
+
+
+  const verifyOtpMutation = useMutation({
+
+    mutationFn: async () => {
+      if(!userData) throw new Error("User data not found");
+      const response = await axios.post('/api/verify-otp', { ...userData, otp:otp.join('') });
+      return response.data;
+    },
+    onSuccess(data) {
+      // Handle successful OTP verification (e.g., redirect to dashboard)
+      alert("OTP verified! Account created successfully.");
+    }})
+
   const onSubmit = async (data: FormData) => {
     setError("");
     setLoading(true);
 
-    // Simulate signup
-    setTimeout(() => {
-      setLoading(false);
-      if (data.email === "existing@example.com") {
-        setError("Email already in use");
-      } else {
-        // ✅ Success: redirect or show message
-        alert("Account created successfully!");
-      }
-    }, 1200);
+    signupMutation.mutate(data);
   };
 
   return (
-    <div className="h-screen overflow-hidden flex items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100">
+    <div className="h-[75vh] overflow-hidden flex items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100">
       <div className="w-full max-w-md bg-white/80 backdrop-blur-md rounded-xl shadow-2xl p-8 mx-2">
         <h2 className="text-3xl font-bold text-center text-purple-600 mb-6 drop-shadow">
           Sign Up
@@ -199,20 +265,13 @@ const Signup = () => {
               )}
             </div>
 
-            {/* Error */}
-            {error && (
-              <div className="text-red-500 text-sm text-center font-semibold">
-                {error}
-              </div>
-            )}
-
             {/* Submit */}
             <button
               type="submit"
               className="w-full py-2 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold shadow-lg hover:scale-[1.03] transition-transform duration-200"
-              disabled={loading}
+              disabled={signupMutation.isPending}
             >
-              {loading ? "Signing up..." : "Sign Up"}
+              {signupMutation.isPending ? "Signing up..." : "Sign Up"}
             </button>
           </form>
         ) : (
@@ -236,24 +295,8 @@ const Signup = () => {
       ref={el => inputRefs.current[i] = el!}   // store each input in refs array
       className="w-10 h-12 text-center text-xl border rounded-md focus:outline-none focus:border-purple-400 bg-white shadow-sm"
       value={otp[i] || ""}
-      onChange={e => {
-        const val = e.target.value.replace(/[^0-9]/g, "");
-        setOtp(prev => {
-          let arr = prev.split("");
-          arr[i] = val;
-          return arr.join("");
-        });
-
-        // auto move to next
-        if (val && i < 5) {
-          inputRefs.current[i + 1]?.focus();
-        }
-      }}
-      onKeyDown={e => {
-        if (e.key === "Backspace" && !otp[i] && i > 0) {
-          inputRefs.current[i - 1]?.focus();
-        }
-      }}
+      onChange={e => handleOtpChange(i, e.target.value)}
+      onKeyDown={e => handleOtpKeyDown(i, e)}
     />
   ))}
 </div>
@@ -261,8 +304,10 @@ const Signup = () => {
       <button
         type="submit"
         className="w-full py-2 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold shadow-lg hover:scale-[1.03] transition-transform duration-200"
-      >
-        Verify OTP
+        disabled={verifyOtpMutation.isPending || otp.length < 6}
+        onClick={() => verifyOtpMutation.mutate()}
+     >
+      {verifyOtpMutation.isPending ? "Verifying..." : "Verify OTP"}
       </button>
     </form>
     <div className="flex justify-between items-center mt-2">
@@ -277,9 +322,17 @@ const Signup = () => {
       >
         Resend OTP {timer > 0 ? `(${timer}s)` : ""}
       </button>
+
+      <div>
+        {verifyOtpMutation.isError && verifyOtpMutation.error instanceof AxiosError && (
+          <span className="text-red-500 text-sm font-semibold">
+            {verifyOtpMutation.error.response.data.message}
+          </span>
+        )}
+      </div>
       <button
         className="text-gray-500 text-sm hover:underline"
-        onClick={() => setShowOtp(false)}
+        onClick={() => resendOtp()}
       >
         Back to Signup
       </button>
